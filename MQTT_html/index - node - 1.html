@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>MQTT 温湿度监控 - Node 1</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      background: radial-gradient(circle at center, #00111a, #000);
+      font-family: 'Segoe UI', sans-serif;
+      color: #00ffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .container {
+      width: 600px;
+      padding: 40px;
+      border-radius: 25px;
+      background: rgba(0,0,0,0.7);
+      box-shadow: 0 0 60px rgba(0,255,255,0.6);
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 30px;
+      text-shadow: 0 0 20px #00ffff;
+    }
+
+    .card {
+      margin: 20px 0;
+      padding: 30px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.05);
+      box-shadow: 0 0 25px rgba(0,255,255,0.6);
+      transition: 0.3s;
+    }
+
+    .card:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 40px #00ffff;
+    }
+
+    .label {
+      font-size: 20px;
+      opacity: 0.8;
+    }
+
+    .value {
+      font-size: 60px;
+      margin-top: 15px;
+      font-weight: bold;
+      text-shadow: 0 0 20px #00ffff;
+    }
+
+    .status {
+      margin-top: 20px;
+      font-size: 16px;
+    }
+
+    .ok { color: #00ff00; }
+    .err { color: red; }
+
+    .log {
+      margin-top: 20px;
+      font-size: 12px;
+      color: #ccc;
+      height: 80px;
+      overflow-y: auto;
+      text-align: left;
+      background: rgba(0,0,0,0.4);
+      padding: 10px;
+      border-radius: 10px;
+    }
+
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🚀 MQTT 实时监控 - Node 1</h1>
+
+  <div class="card">
+    <div class="label">🌡 温度</div>
+    <div id="temp" class="value">-- °C</div>
+  </div>
+
+  <div class="card">
+    <div class="label">💧 湿度</div>
+    <div id="humi" class="value">-- %</div>
+  </div>
+
+  <div id="status" class="status">连接中...</div>
+
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+  const client = mqtt.connect('ws://39.106.165.165:8083');
+  const topic = 'node1/sensor/SHT30';
+
+  function log(msg) {
+    const logBox = document.getElementById('log');
+    logBox.innerHTML += msg + '<br>';
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  client.on('connect', function () {
+    document.getElementById('status').innerHTML = '<span class="ok">已连接 MQTT</span>';
+    client.subscribe(topic);
+    log('订阅成功: ' + topic);
+  });
+
+  client.on('message', function (topic, message) {
+    const msg = message.toString().trim();
+    log('收到: ' + msg);
+
+    // ⭐ 关键修复：兼容两种格式
+    let temp, humi;
+
+    if (msg.startsWith('SHT:')) {
+      const data = msg.replace('SHT:', '').split('_');
+      temp = data[0];
+      humi = data[1];
+    } else {
+      // 你现在的格式：29.67_48.09
+      const data = msg.split('_');
+      temp = data[0];
+      humi = data[1];
+    }
+
+    if (temp && humi) {
+      document.getElementById('temp').innerText = temp + ' °C';
+      document.getElementById('humi').innerText = humi + ' %';
+    }
+  });
+
+  client.on('error', function () {
+    document.getElementById('status').innerHTML = '<span class="err">连接失败</span>';
+  });
+
+  client.on('reconnect', function () {
+    document.getElementById('status').innerText = '重连中...';
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>MQTT 多设备监控</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<style>
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at center, #00111a, #000);
+  font-family: 'Segoe UI', sans-serif;
+  color: #00ffff;
+}
+
+/* ⭐ 自动居中核心 */
+.container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 380px);
+  justify-content: center;
+  gap: 50px;
+  padding: 60px;
+}
+
+/* 卡片 */
+.card {
+  padding: 45px;
+  height: 500px;
+  border-radius: 25px;
+  background: rgba(0,0,0,0.7);
+  box-shadow: 0 0 40px rgba(0,255,255,0.5);
+  text-align: center;
+  transition: 0.3s;
+  padding-top: 50px;
+}
+
+/* 离线 */
+.card.offline {
+  box-shadow: 0 0 40px red;
+  color: #ff4d4d;
+}
+
+.title {
+  font-size: 28px;
+  margin-bottom: 20px;
+}
+
+.value {
+  font-size: 75px;
+  margin: 15px 0;
+  text-shadow: 0 0 20px #00ffff;
+}
+
+.humi {
+  font-size: 60px;
+  text-shadow: 0 0 20px #00ffff;
+  margin-top: 100px
+  
+}
+
+.status {
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* 日志 */
+.log {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 120px;
+  background: rgba(0,0,0,0.85);
+  color: #ccc;
+  overflow-y: auto;
+  font-size: 12px;
+  padding: 10px;
+}
+
+.ok { color: #00ff00; }
+.err { color: red; }
+</style>
+
+</head>
+
+<body>
+
+<h1 style="text-align:center; text-shadow:0 0 20px #00ffff;">
+🚀 MQTT 多设备监控
+</h1>
+
+<div class="container">
+
+  <div class="card" id="card1">
+    <div class="title">📡 node1</div>
+    <div id="temp1" class="value">-- °C</div>
+    <div id="humi1" class="humi">-- %</div>
+  </div>
+
+  <div class="card" id="card2">
+    <div class="title">📡 node2</div>
+    <div id="temp2" class="value">-- °C</div>
+    <div id="humi2" class="humi">-- %</div>
+  </div>
+
+  <div class="card" id="card3">
+    <div class="title">📡 node3</div>
+    <div id="temp3" class="value">-- °C</div>
+    <div id="humi3" class="humi">-- %</div>
+  </div>
+
+</div>
+
+<div id="status" class="status">连接中...</div>
+<div id="log" class="log"></div>
+
+<script>
+const client = mqtt.connect('ws://39.106.165.165:8083');
+
+const topicMap = {
+  'node1/sensor/SHT30': { temp: 'temp1', humi: 'humi1', card: 'card1' },
+  'node2/sensor/SHT30': { temp: 'temp2', humi: 'humi2', card: 'card2' },
+  'node3/sensor/SHT30': { temp: 'temp3', humi: 'humi3', card: 'card3' }
+};
+
+const lastSeen = {};
+const OFFLINE_TIME = 10000; // 10秒
+
+function log(msg) {
+  const box = document.getElementById('log');
+  box.innerHTML += msg + '<br>';
+  box.scrollTop = box.scrollHeight;
+}
+
+client.on('connect', function () {
+  document.getElementById('status').innerHTML = '<span class="ok">已连接 MQTT</span>';
+
+  Object.keys(topicMap).forEach(topic => {
+    client.subscribe(topic);
+    lastSeen[topic] = Date.now();
+    log('订阅成功: ' + topic);
+  });
+});
+
+client.on('message', function (topic, message) {
+  const msg = message.toString().trim();
+  log(topic + ' → ' + msg);
+
+  const data = msg.split('_');
+  const temp = data[0];
+  const humi = data[1];
+
+  if (topicMap[topic]) {
+    document.getElementById(topicMap[topic].temp).innerText = temp + ' °C';
+    document.getElementById(topicMap[topic].humi).innerText = humi + ' %RH';
+
+    lastSeen[topic] = Date.now();
+
+    const card = document.getElementById(topicMap[topic].card);
+    card.classList.remove('offline');
+
+    // 🔥 数据闪一下
+    card.style.boxShadow = "0 0 70px #00ffff";
+    setTimeout(() => {
+      card.style.boxShadow = "0 0 40px rgba(0,255,255,0.5)";
+    }, 200);
+  }
+});
+
+// ⭐ 离线检测
+setInterval(() => {
+  const now = Date.now();
+
+  Object.keys(topicMap).forEach(topic => {
+    if (now - lastSeen[topic] > OFFLINE_TIME) {
+      document.getElementById(topicMap[topic].card).classList.add('offline');
+    }
+  });
+}, 2000);
+
+client.on('error', function () {
+  document.getElementById('status').innerHTML = '<span class="err">连接失败</span>';
+});
+
+client.on('reconnect', function () {
+  document.getElementById('status').innerText = '重连中...';
+});
+</script>
+
+</body>
+</html>

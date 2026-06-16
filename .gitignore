@@ -1,0 +1,12 @@
+# 忽略根目录下所有
+/*
+
+# 保留指定的文件夹
+!/iot_device_management_platform/
+!/iot_device_management_platform_and_MQTT/
+!/MQTT_html/
+!/stm32/
+
+# 保留指定的文件
+!/.gitignore
+!/README.md
